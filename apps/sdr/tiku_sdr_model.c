@@ -26,7 +26,7 @@
  * which is also the sample rate in MS/s; one_spectrum() uses codes 1 to
  * RATE_NARROWEST.  Below 40 MS/s all of the span is flat; at 40, the
  * middle 24 MHz. */
-static const double rate_mhz[] = {80.0, 40.0, 20.0, 10.0, 8.0, 4.0};
+static const double rate_mhz[] = {80.0, 40.0, 20.0, 10.0, 8.0, 4.0, .015625, .003125};
 #define RATE_NARROWEST 5
 
 /* A sweep's slices at each rate code: the MHz kept either side of a
@@ -180,6 +180,17 @@ void sdr_model_range(sdr_model_t *m, double start, double stop)
 {
     int rate, nfft;
 
+    if (m->rate_override == 7 || m->rate_override == 8) {
+        double centre = round((start + stop) / 2);
+        double half = m->rate_override == 7 ? .002 : .0005;
+        m->start = centre - half; m->stop = centre + half;
+        m->sweep = 0; m->rbw_bin_khz = 0;
+        one_spectrum(m);
+        memset(m->db, 0, sizeof m->db); memset(m->seen, 0, sizeof m->seen);
+        m->got = m->wf_head = m->wf_count = m->wf_offset = m->fresh = 0;
+        m->wf_selected = -1; sdr_model_clear(m);
+        return;
+    }
     sdr_range_fit(&start, &stop);
     m->start = start;
     m->stop = stop;
@@ -223,11 +234,12 @@ int sdr_model_is_live(const sdr_model_t *m)
 
 double sdr_rate_mhz(int code)
 {
-    return code >= 0 && code <= RATE_NARROWEST ? rate_mhz[code] : 0.0;
+    return code >= 0 && code <= 7 ? rate_mhz[code] : 0.0;
 }
 
 double sdr_model_auto_bin_khz(const sdr_model_t *m)
 {
+    if(m->rate>=6)return sdr_model_bin_khz(m);
     if (m->stop - m->start > m->one_max + 1e-6)
         return rate_mhz[1] * 1000.0 / 128;
     return rate_mhz[narrowest_rate(m)] * 1000.0 / 256;
@@ -527,7 +539,7 @@ int sdr_model_line(sdr_model_t *m, const char *line)
         m->rejected++;
         return 0;
     }
-    dc_patch(v, n);
+    if (m->rate < 6) dc_patch(v, n);
     m->gain = gain;
     m->held = !strncmp(line + at + 2 * n, " held", 5);
     if (m->sweep) {

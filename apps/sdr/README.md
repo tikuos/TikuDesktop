@@ -1,5 +1,37 @@
 # TikuSDR
 
+ESP32-P4 devices can use the experimental P4/C6 binary spectrum service.
+The P4 and C6 require the `experiment/c6_sdr` firmware profiles. Connect
+checks capabilities before starting a claim. The view supports one centre
+from 2412 through 2462 MHz, nominal 80 MS/s and 64-, 128- or 256-point FFTs.
+Pause, retune and disconnect stop the current claim; resume starts another.
+Gain controls, transmission and frequency sweeps are unavailable for this
+profile. The display reports producer loss counters; recordings retain
+claim, sequence, timestamps, clipping and loss metadata with each spectrum.
+These spectra represent selected windows and have an uncalibrated amplitude
+scale. Frames with invalid integrity, identity or sequence stop acquisition.
+
+
+The contiguous-I/Q C6 profile selects raw reception on Connect. TikuSDR
+receives signed 16-bit I/Q at 15625 pairs/s when advertised, or 3125 pairs/s.
+It averages Hann-windowed FFT block powers over each 1024-sample packet.
+The displayed span is the digital filter passband: ±2 kHz at 15625 pairs/s
+or ±500 Hz at 3125 pairs/s. FFT sizes are 64, 128 and 256. Tuning remains
+on whole MHz centres in 2412..2462; rate and RBW cycling are disabled in
+this mode. The decoder checks packet integrity, sample hashes, ownership,
+sequence, sample offsets and loss counters before updating the view.
+
+Levels are relative to one signed sample code; full-scale amplitude is
+32768 codes. Displayed positive frequency follows the received I+jQ
+orientation. RF gain, orientation and sample-clock accuracy are uncalibrated.
+Pause, retune and reconnect create separate sample intervals. A completed
+10000-frame command starts another interval; continuity is checked within
+each claim. Viewer recordings preserve derived spectra and sample-offset
+metadata in `.sdrlog`. Use `experiment/c6_sdr/iq_desktop.py` in the firmware
+checkout to preserve the original samples in `.tksi` files and extract
+interleaved little-endian signed 16-bit I/Q.
+
+
 The **Transmission** panel queries `sdr tx info` before enabling TX controls.
 C5 firmware needs `TIKU_DRV_SDR_ESP_TX_ENABLE=1` with its SDR receiver profile.
 The C61 and older firmware keep the TX controls disabled. Opening a panel,
@@ -89,7 +121,7 @@ and marks such lines `held`; a capture loud enough to clip is taken 16 steps
 lower, and TikuSDR raises a line by the steps it was held below 60 (about a
 decibel each), so levels stand still instead of chasing every burst.
 
-ESP32-C5 and ESP32-C61 devices are offered. With none connected
+ESP32-C5, ESP32-C61 and ESP32-P4 devices are offered. With none connected
 through the desktop's Devices menu, TikuSDR says "No software-defined
 radio detected" over its window as soon as the desktop has said which
 boards it has (out of process that is a turn after start, so

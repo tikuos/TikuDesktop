@@ -1,7 +1,6 @@
 /* tiku_sdr.h -- TikuSDR's shared types and functions.  TikuSDR shows a
- * board's radio receiver as a spectrum analyser: an ESP32-C5 or ESP32-C61
- * whose firmware has the receiver, computes each spectrum itself and sends
- * it as one line; TikuSDR stitches a sweep's slices into one trace, shows
+ * board's radio receiver as a spectrum analyser: an ESP32-C5, ESP32-C61 or P4/C6
+ * whose firmware captures samples and sends spectra; TikuSDR stitches a sweep's slices into one trace, shows
  * the spectra as traces on a graticule under a spectrogram, puts markers
  * on their peaks, records the lines to a file it can play back, and
  * exports spectra as CSV or a picture.
@@ -304,6 +303,14 @@ typedef struct {
     int looking;                    /* the first look at the boards is
                                        due                             */
     int state, fd, paused, pending, closing, stopped;
+    struct {
+        int enabled, phase, failed, continuous, ready, tune, nfft, iq_rate;
+        uint32_t session, claim, shot, tick, dropped, missed;
+        unsigned rx_state, escaped, used;
+        uint8_t packet[4180];
+        uint64_t sample_offset;
+        int64_t progress;
+    } p4;
     int gain_known, gain_value, gain_queued, gain_inflight, gain_answered;
     int gain_request;               /* -2 queries; -1 automatic; 0..255 held */
     int caps_queued, caps_inflight, caps_known;
@@ -732,5 +739,20 @@ int  sdr_enabled(const sdr_t *st, int command);
  *         -1 with the reason in the note; on success the note names the
  *         file. */
 int  sdr_picture(sdr_t *st, const char *path);
+
+/** @brief Identify an ESP32-P4 MCU name, accepting hyphen and underscore separators. */
+int sdr_is_p4(const char *);
+/** @brief Start capability discovery for the P4/C6 binary spectrum service. */
+void sdr_p4_open(sdr_t *);
+/** @brief Consume P4 control lines, prompts and framed bytes. */
+void sdr_p4_line(sdr_t *,const char *);
+/** @brief Advance P4 discovery, start or stop after a shell prompt. */
+void sdr_p4_prompt(sdr_t *);
+/** @brief Consume a framed byte; return zero for a shell text byte. */
+int sdr_p4_byte(sdr_t *,unsigned char);
+/** @brief Advance acquisition or request stop through the current stream claim. */
+void sdr_p4_tick(sdr_t *);
+/** @brief Stop an active P4 stream through its current claim. */
+void sdr_p4_stop(sdr_t *);
 
 #endif /* TIKU_SDR_H_ */

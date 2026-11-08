@@ -88,6 +88,9 @@ int sdr_tuning_valid(const sdr_t *st, int first, int last)
 int sdr_acquisition_valid(const sdr_t *st)
 {
     const sdr_model_t *m = &st->model;
+    if (st->p4.enabled && st->p4.iq_rate)
+        return st->caps_known == 1 && !m->sweep && m->rate == (st->p4.iq_rate == 15625 ? 6 : 7) &&
+            sdr_tuning_valid(st, m->tune, m->tune);
     unsigned fft = m->nfft == 64 ? 1 : m->nfft == 128 ? 2 : 4;
     if (st->caps_known != 1) return !m->rate_override && !m->fft_override;
     if (!(st->caps_rates & (1u << m->rate)) || !(st->caps_ffts & fft)) return 0;
@@ -102,6 +105,12 @@ void sdr_acquisition_cycle(sdr_t *st, int fft)
 {
     sdr_model_t *m = &st->model;
     if (st->caps_known != 1 || st->state != SDR_RUNNING) return;
+    if (st->p4.enabled && st->p4.iq_rate) {
+        if (fft) m->fft_override = m->nfft == 64 ? 128 : m->nfft == 128 ? 256 : 64;
+        else return;
+        sdr_model_range(m, m->start, m->stop); sdr_rec_view(st); st->dirty = 1;
+        return;
+    }
     m->rbw_bin_khz = 0;                 /* the overrides now say it */
     int old = fft ? m->fft_override : m->rate_override;
     int start = fft ? old == 64 ? 1 : old == 128 ? 2 : old == 256 ? 3 : 0 : old;
@@ -133,7 +142,7 @@ void sdr_rbw_choose(sdr_t *st, double bin_khz)
     sdr_model_t *m = &st->model;
     char a[24];
 
-    if (st->caps_known != 1 || st->state != SDR_RUNNING) return;
+    if (st->caps_known != 1 || st->state != SDR_RUNNING || (st->p4.enabled && st->p4.iq_rate)) return;
     m->rbw_bin_khz = bin_khz > 0 ? bin_khz : 0;
     m->rate_override = m->fft_override = 0;
     sdr_model_range(m, m->start, m->stop);

@@ -295,6 +295,7 @@ int sdr_enabled(const sdr_t *st, int command)
     int out = m->mark[m->mark_sel].on, peaks = out && m->fresh;
 
     if (st->alert.open) return command == CMD_QUIT;
+    if(st->p4.enabled && (command==CMD_TX_CAPS || command==CMD_GAIN_READ || command==CMD_CAPS))return 0;
     if (sdr_tx_busy(st) && command != CMD_CONNECT && command != CMD_QUIT &&
         !(command >= CMD_SECTION && command < CMD_SECTION + SDR_SECTIONS)) return 0;
     if (command == CMD_TX_CAPS)
@@ -985,8 +986,8 @@ static void controls(sdr_t *st)
         } else if (id == CMD_FFT || id == CMD_RATE || id == CMD_OCC_PLAN) {
             char label[80];
             if (id == CMD_FFT) snprintf(label, sizeof label, "FFT: %s%d", m->fft_override ? "" : "Auto / ", m->nfft);
-            else if (id == CMD_RATE) snprintf(label, sizeof label, "Rate: %s%d MS/s", m->rate_override ? "" : "Auto / ",
-                                             (int[]){80,40,20,10,8,4}[m->rate]);
+            else if (id == CMD_RATE) snprintf(label, sizeof label, "Rate: %s%g MS/s", m->rate_override ? "" : "Auto / ",
+                                             sdr_rate_mhz(m->rate));
             else snprintf(label, sizeof label, "%s channels", (const char *[]){"Wi-Fi", "BLE", "802.15.4"}[st->occupancy.plan]);
             tiku_ui_button(st->surface, r, label, flags);
         } else {

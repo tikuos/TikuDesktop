@@ -31,6 +31,7 @@ static int sdr_test_ioctl(int fd, unsigned long request, ...)
 #define ioctl sdr_test_ioctl
 #include "../../apps/sdr/tiku_sdr_app.c"
 #include "../../apps/sdr/tiku_sdr_link.c"
+#include "../../apps/sdr/tiku_sdr_p4.c"
 #include "../../apps/sdr/tiku_sdr_transmit.c"
 #include "../../apps/sdr/tiku_sdr_marker.c"
 #include "../../apps/sdr/tiku_sdr_model.c"
@@ -2299,6 +2300,128 @@ static void dual_band_tests(const char *dir)
     free(st);
 }
 
+/** @brief Check binary P4 spectra against corruption, stale claims and sequence replay. */
+static void p4_tests(void)
+{
+    assert(sdr_is_p4("ESP32-P4") && sdr_is_p4("esp32p4") && !sdr_is_p4("esp32c5"));
+    sdr_t *st=calloc(1,sizeof *st);assert(st);int pipes[2];assert(pipe(pipes)==0);
+    st->fd=pipes[1];st->state=SDR_RUNNING;st->p4.enabled=1;st->p4.phase=2;
+    st->p4.continuous=1;st->p4.session=5;st->p4.claim=7;st->p4.tune=2437;st->p4.nfft=256;
+    sdr_model_init(&st->model);st->model.rate_override=1;st->model.fft_override=256;sdr_model_range(&st->model,2425,2449);
+    uint8_t packet[340]={0};memcpy(packet,"SDRB",4);
+    uint32_t values[]={1,340,7,5,7,9,2437,80000000,128,256,4,0,0x12345678,123,4,1,4,0,2};
+    for(unsigned i=0;i<19;i++)p4_put(packet+4+4*i,values[i]);
+    for(unsigned i=0;i<256;i++)packet[80+i]=(uint8_t)(i%128);
+    p4_put(packet+336,p4_hash(packet,336));
+    for(unsigned i=0;i<sizeof packet;i++){
+        packet[i]^=1;st->p4.failed=0;p4_packet(st,packet,sizeof packet);assert(st->p4.failed && !st->p4.shot);packet[i]^=1;
+        uint8_t ack[44];assert(read(pipes[0],ack,sizeof ack)>0);
+    }
+    st->p4.failed=0;p4_packet(st,packet,sizeof packet);
+    assert(!st->p4.failed && st->p4.shot==9 && st->p4.dropped==4 && st->model.spectra==1);
+    uint8_t ack[44];assert(read(pipes[0],ack,sizeof ack)>0);
+    p4_packet(st,packet,sizeof packet);assert(st->p4.failed);assert(read(pipes[0],ack,sizeof ack)>0);
+    for(unsigned offset=16;offset<=20;offset+=4){
+        st->p4.failed=0;st->p4.shot=0;p4_put(packet+offset,p4_get(packet+offset)+1);p4_put(packet+336,p4_hash(packet,336));
+        p4_packet(st,packet,sizeof packet);assert(st->p4.failed);assert(read(pipes[0],ack,sizeof ack)>0);
+        p4_put(packet+offset,p4_get(packet+offset)-1);
+    }
+    st->p4.failed=0;st->p4.shot=0;p4_put(packet+336,p4_hash(packet,336));
+    assert(sdr_p4_byte(st,0xc0) && sdr_p4_byte(st,0xf8));
+    for(unsigned i=0;i<sizeof packet;i++){
+        unsigned b=packet[i];
+        if(b==0xc0 || b==0xdb || !b){assert(sdr_p4_byte(st,0xdb));b=b==0xc0?0xdc:b==0xdb?0xdd:0xde;}
+        assert(sdr_p4_byte(st,(unsigned char)b));
+    }
+    assert(sdr_p4_byte(st,0xc0));assert(!st->p4.failed && st->p4.shot==9);assert(read(pipes[0],ack,sizeof ack)>0);
+    assert(!sdr_p4_byte(st,'t'));
+    memset(&st->p4,0,sizeof st->p4);st->p4.enabled=1;st->now=1000000;
+    sdr_p4_open(st);assert(st->p4.phase==5 && st->state==SDR_STARTING);
+    assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_prompt(st);assert(st->p4.failed);
+    st->p4.failed=0;
+    sdr_p4_line(st,"SDR caps flags=63 MHz=2412:2462 rate=80000000 words=1024 block=256 lease=30s");
+    sdr_p4_prompt(st);assert(st->state==SDR_RUNNING && st->p4.phase==4);
+    sdr_p4_tick(st);assert(st->p4.phase==1 && st->p4.tune==2437);
+    assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_line(st,"SDRSTREAM start 1 2437 13 128 5 7");
+    sdr_p4_prompt(st);assert(st->p4.phase==2 && st->p4.claim==7);
+    assert(read(pipes[0],ack,sizeof ack)>0);
+    st->paused=1;sdr_p4_tick(st);assert(st->p4.phase==3);
+    assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_line(st,"SDRSTREAM stop 0 broken");assert(!st->stopped);
+    sdr_p4_line(st,"SDRSTREAM stop 0 9 9 9 0 0 0 0");assert(st->stopped);
+    sdr_p4_prompt(st);assert(st->p4.phase==4 && !st->p4.claim);
+    sdr_p4_tick(st);assert(st->p4.phase==4);
+    st->paused=0;sdr_model_range(&st->model,2430,2454);sdr_p4_tick(st);
+    assert(st->p4.phase==1 && st->p4.tune==2442);assert(read(pipes[0],ack,sizeof ack)>0);
+    st->now+=5000001;sdr_p4_tick(st);assert(st->p4.failed);
+    close(pipes[0]);close(pipes[1]);free(st);
+}
+
+/** @brief Check contiguous I/Q geometry, signed tones, framing, loss and restart. */
+static void p4_iq_tests(void)
+{
+    sdr_t *st=calloc(1,sizeof *st);assert(st);int pipes[2];assert(!pipe(pipes));uint8_t ack[128];
+    st->fd=pipes[1];st->p4.enabled=1;st->now=1000000;sdr_model_init(&st->model);
+    sdr_p4_open(st);assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_line(st,"SDR caps flags=1572927 MHz=2412:2462 rate=80000000 words=1024 block=256 lease=30s");
+    sdr_p4_prompt(st);assert(st->p4.iq_rate==15625 && st->model.rate==6 && sdr_acquisition_valid(st));
+    sdr_p4_tick(st);assert(st->p4.phase==2);int n=(int)read(pipes[0],ack,sizeof ack-1);assert(n>0);ack[n]=0;
+    assert(strstr((char *)ack,"echo sdr iqexport 2437 10000 15625"));
+    sdr_p4_line(st,"SDRIQSTART mhz=2437 rate=15625 hz=128 session=5 claim=7 frames=10000");assert(st->p4.ready);
+    uint8_t packet[4180]={0};memcpy(packet,"SDRI",4);
+    uint32_t values[]={1,4180,1,5,7,41,2437,15625,128,1024,0,0,123,0,0,5120,4991,0,0};
+    for(unsigned i=0;i<19;i++)p4_put(packet+4+4*i,values[i]);
+    for(int sign=-1;sign<=1;sign+=2){
+        uint32_t hash=2166136261u;
+        for(unsigned i=0;i<1024;i++){
+            double a=sign*2*3.14159265358979323846*8*i/256;
+            uint32_t word=(uint16_t)(int16_t)lround(10000*cos(a))|((uint32_t)(uint16_t)(int16_t)lround(10000*sin(a))<<16);
+            p4_put(packet+80+4*i,word);hash=(hash^word)*16777619u;
+        }
+        p4_put(packet+72,hash);uint8_t bins[256];p4_iq_spectrum(packet+80,256,bins);
+        unsigned peak=0;for(unsigned i=1;i<256;i++)if(bins[i]>bins[peak])peak=i;
+        assert(peak==(unsigned)(128+sign*8) && bins[peak]>=159 && bins[peak]<=160);
+    }
+    p4_put(packet+4176,p4_hash(packet,4176));
+    for(unsigned i=0;i<sizeof packet;i++){
+        packet[i]^=1;st->p4.failed=0;p4_packet(st,packet,sizeof packet);assert(st->p4.failed && !st->p4.shot);
+        packet[i]^=1;assert(read(pipes[0],ack,sizeof ack)>0);
+    }
+    for(unsigned off=16;off<80;off+=4){
+        if(off==24 || off==52)continue;
+        uint32_t old=p4_get(packet+off);p4_put(packet+off,old+1);p4_put(packet+4176,p4_hash(packet,4176));
+        st->p4.failed=0;p4_packet(st,packet,sizeof packet);assert(st->p4.failed && !st->p4.shot);
+        assert(read(pipes[0],ack,sizeof ack)>0);p4_put(packet+off,old);
+    }
+    p4_put(packet+4176,p4_hash(packet,4176));st->p4.failed=0;
+    assert(sdr_p4_byte(st,0xc0) && sdr_p4_byte(st,0xf8));
+    for(unsigned i=0;i<sizeof packet;i++){
+        unsigned b=packet[i];if(!b || b==0xc0 || b==0xdb){assert(sdr_p4_byte(st,0xdb));b=b==0xc0?0xdc:b==0xdb?0xdd:0xde;}
+        assert(sdr_p4_byte(st,(unsigned char)b));
+    }
+    assert(sdr_p4_byte(st,0xc0));assert(!st->p4.failed && st->p4.shot==41 && st->p4.sample_offset==1024 && st->model.spectra==1);
+    assert(read(pipes[0],ack,sizeof ack)>0);
+    p4_packet(st,packet,sizeof packet);assert(st->p4.failed);assert(read(pipes[0],ack,sizeof ack)>0);
+    st->p4.failed=0;p4_put(packet+24,42);p4_put(packet+44,1024);p4_put(packet+52,132);p4_put(packet+4176,p4_hash(packet,4176));
+    p4_packet(st,packet,sizeof packet);assert(!st->p4.failed && st->model.spectra==2);assert(read(pipes[0],ack,sizeof ack)>0);
+    st->paused=1;sdr_p4_tick(st);assert(st->p4.phase==3);assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_stop(st);
+    p4_put(packet+24,43);p4_put(packet+44,2048);p4_put(packet+4176,p4_hash(packet,4176));
+    p4_packet(st,packet,sizeof packet);assert(!st->p4.failed && st->model.spectra==2);
+    struct pollfd empty={pipes[0],POLLIN,0};assert(poll(&empty,1,0)==0);
+    sdr_p4_line(st,"SDRIQEXPORT rc=-6 frames=2 samples=2048 rate=15625 dropped=0 missed=0 errors=0 stop=0");
+    assert(st->stopped && !st->p4.failed);sdr_p4_prompt(st);assert(st->p4.phase==4 && !st->p4.claim);
+    st->paused=0;sdr_p4_tick(st);assert(st->p4.phase==2);assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_p4_stop(st);assert(st->p4.phase==3);
+    sdr_p4_line(st,"SDRIQSTART mhz=2437 rate=15625 hz=128 session=6 claim=8 frames=10000");assert(read(pipes[0],ack,sizeof ack)>0);
+    sdr_model_t model;sdr_model_init(&model);tape_apply(&model,"VIEW range 2436.998 2437.002 256 7");
+    assert(model.rate==6 && !model.sweep && fabs(model.bin_mhz-15625.0/256/1e6)<1e-12);
+    tape_apply(&model,"VIEW range 2436.9995 2437.0005 128 8");assert(model.rate==7 && model.nfft==128);
+    close(pipes[0]);close(pipes[1]);free(st);
+}
+
 int main(void)
 {
     tiku_app_services_t services = {.open = opened, .frame = frame,
@@ -2314,6 +2437,8 @@ int main(void)
 
     /* Unit tests must never read or replace the user's saved workspace. */
     assert(setenv("HOME", "/dev/null", 1) == 0);
+    p4_tests();
+    p4_iq_tests();
     model_tests();
     held_tests();
     range_tests();

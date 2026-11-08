@@ -189,7 +189,7 @@ int sdr_reference_load(sdr_t *st, const char *path)
                &r.held) == 8 && version == 1 && r.n > 0 && r.n <= SDR_BINS &&
         isfinite(r.lo) && isfinite(r.bin) && r.lo >= SDR_TUNE_LO - 1 &&
         r.bin > 0 && r.lo + (r.n - 1) * r.bin <= SDR_TUNE_HI + 1 &&
-        r.rate >= 0 && r.rate < 6 &&
+        r.rate >= 0 && r.rate < 8 &&
         (r.nfft == 64 || r.nfft == 128 || r.nfft == 256) &&
         r.gain >= 0 && r.gain <= 255 && (r.held == 0 || r.held == 1) &&
         fgetc(f) == '\n' && fgets(r.board, sizeof r.board, f) &&

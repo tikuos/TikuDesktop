@@ -311,7 +311,7 @@ static int tape_apply(sdr_model_t *m, const char *line)
     if (sscanf(line, "VIEW range %23s %23s %d %d", a, b, &fft, &rate) >= 2) {
         if (sdr_mhz_parse(a, &start) && sdr_mhz_parse(b, &stop) &&
             (fft == 0 || fft == 64 || fft == 128 || fft == 256) &&
-            rate >= 0 && rate <= 6 && (stop - start <= m->one_max || rate <= 2)) {
+            rate >= 0 && rate <= 8 && (stop - start <= m->one_max || rate <= 2)) {
             m->fft_override = fft; m->rate_override = rate;
             sdr_model_range(m, start, stop);
         }

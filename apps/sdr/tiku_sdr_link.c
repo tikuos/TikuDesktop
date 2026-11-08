@@ -24,9 +24,10 @@
 #define DRAIN_US      100000
 #define READ_MAX       32768
 
-/** @brief Return the supported ESP32 receiver part (5 or 61), or zero. */
+/** @brief Return the supported ESP32 receiver part (4, 5 or 61), or zero. */
 static int receiver_part(const char *text)
 {
+    if (sdr_is_p4(text)) return 4;
     const char *want = "esp32c";
     int part;
 
@@ -154,7 +155,7 @@ static void serial_open(sdr_t *st)
         cfmakeraw(&t);
         t.c_cflag |= CLOCAL | CREAD;
         t.c_cflag &= (tcflag_t)~CRTSCTS;
-        if (receiver_part(*st->mcu ? st->mcu : st->board) == 5)
+        if (receiver_part(*st->mcu ? st->mcu : st->board) == 5 || sdr_is_p4(st->mcu))
             t.c_cflag &= (tcflag_t)~HUPCL;
         t.c_cc[VMIN] = 0;
         t.c_cc[VTIME] = 0;
@@ -162,7 +163,7 @@ static void serial_open(sdr_t *st)
         cfsetospeed(&t, B115200);
         int controls = TIOCM_DTR | TIOCM_RTS;
         if (!tcsetattr(fd, TCSANOW, &t) &&
-            (receiver_part(*st->mcu ? st->mcu : st->board) != 5 ||
+            ((receiver_part(*st->mcu ? st->mcu : st->board) != 5 && !sdr_is_p4(st->mcu)) ||
              !ioctl(fd, TIOCMBIS, &controls))) {
             st->fd = fd;
             st->rx_n = 0;
@@ -205,6 +206,8 @@ int sdr_connect(sdr_t *st)
     }
     sdr_play_stop(st);
     st->gain_known = st->gain_queued = st->gain_inflight = 0;
+    memset(&st->p4,0,sizeof st->p4);
+    st->p4.enabled=sdr_is_p4(st->mcu);
     st->closing = 0;
     st->shown[0] = '\0';                /* the board's spectra from now on */
     st->state = SDR_RELEASING;
@@ -234,10 +237,12 @@ void sdr_disconnect(sdr_t *st)
     }
     snprintf(st->note, sizeof st->note, "Returning %s to the desktop...",
              st->board);
-    if (st->state == SDR_RUNNING) {
+    if (st->state == SDR_RUNNING && st->p4.enabled && st->p4.phase == 4) {
+        reclaim(st);
+    } else if (st->state == SDR_RUNNING) {
         /* The board answers "SDR stopped" and then its prompt; the port
          * closes on that prompt, or when STOP_US passes without it. */
-        send_line(st, "sdr stop");
+        if(st->p4.enabled)sdr_p4_stop(st);else send_line(st, "sdr stop");
         st->state = SDR_STOPPING;
         st->stopped = 0;
         st->deadline = st->now + STOP_US;
@@ -254,7 +259,8 @@ void sdr_disconnect_now(sdr_t *st)
     if (st->fd >= 0 && st->state == SDR_RUNNING) {
         /* Tell the board to stop and wait up to DRAIN_US for the line to
          * leave; the board is given back below. */
-        send_line(st, sdr_tx_busy(st) ? "sdr tx clear\rsdr stop" : "sdr stop");
+        if(st->p4.enabled)sdr_p4_stop(st);
+        else send_line(st, sdr_tx_busy(st) ? "sdr tx clear\rsdr stop" : "sdr stop");
         for (int64_t t = 0; t < DRAIN_US; t += 5000) {
             if (ioctl(st->fd, TIOCOUTQ, &queued) != 0 || queued == 0) break;
             usleep(5000);
@@ -295,7 +301,7 @@ void sdr_board_said(void *state, int what, const char *text)
 
 int sdr_gain_request(sdr_t *st, int gain)
 {
-    if (st->state != SDR_RUNNING || gain < -2 || gain > 255 ||
+    if (st->p4.enabled || st->state != SDR_RUNNING || gain < -2 || gain > 255 ||
         st->gain_queued || st->gain_inflight ||
         (gain != -2 && st->gain_known != 1)) return 0;
     st->gain_request = gain;
@@ -307,6 +313,7 @@ int sdr_gain_request(sdr_t *st, int gain)
 /** @brief Read a startup, gain, capture, or shutdown reply from the board. */
 static void take_line(sdr_t *st, const char *line)
 {
+    if(st->p4.enabled){sdr_p4_line(st,line);return;}
     if (st->state == SDR_RUNNING && st->tx.phase) {
         sdr_tx_line(st, line);
         return;
@@ -381,6 +388,12 @@ static void take_line(sdr_t *st, const char *line)
 static void take_prompt(sdr_t *st)
 {
     st->pending = 0;
+    if(st->p4.enabled){
+        if(st->state==SDR_OPENING)sdr_p4_open(st);
+        else if(st->state==SDR_STOPPING && st->stopped)reclaim(st);
+        else sdr_p4_prompt(st);
+        return;
+    }
     if (st->state == SDR_RUNNING && st->tx.phase) {
         sdr_tx_prompt(st);
         return;
@@ -495,6 +508,11 @@ void sdr_link_tick(sdr_t *st)
     char buf[4096];
     size_t got = 0;
 
+    if(st->p4.enabled && st->p4.failed){
+        if(st->fd>=0)reclaim(st);
+        else deadlines(st);
+        return;
+    }
     deadlines(st);
     while (st->fd >= 0 && got < READ_MAX) {
         struct pollfd p = {st->fd, POLLIN, 0};
@@ -511,8 +529,16 @@ void sdr_link_tick(sdr_t *st)
         }
         r = read(st->fd, buf, sizeof buf);
         if (r <= 0) break;
-        take_bytes(st, buf, (size_t)r);
+        if(st->p4.enabled){
+            for(ssize_t i=0;i<r && st->fd>=0;i++)
+                if(!sdr_p4_byte(st,(unsigned char)buf[i]))take_bytes(st,buf+i,1);
+        }else take_bytes(st, buf, (size_t)r);
         got += (size_t)r;
+    }
+    if(st->p4.enabled){
+        sdr_p4_tick(st);
+        if(st->p4.failed)reclaim(st);
+        return;
     }
     if (sdr_tx_tick(st)) { return; }
     if (st->state == SDR_RUNNING && !st->pending && st->caps_queued && st->fd >= 0) {

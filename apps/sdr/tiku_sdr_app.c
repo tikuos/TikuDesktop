@@ -92,8 +92,8 @@ static void menu_label(const sdr_t *st, int command, char *out, size_t max)
     } else if (command == CMD_FFT)
         snprintf(out, max, "FFT: %s%d (Cycle)", st->model.fft_override ? "" : "Auto / ", st->model.nfft);
     else if (command == CMD_RATE)
-        snprintf(out, max, "Rate: %s%d MS/s (Cycle)", st->model.rate_override ? "" : "Auto / ",
-                 (int[]){80,40,20,10,8,4}[st->model.rate]);
+        snprintf(out, max, "Rate: %s%g MS/s (Cycle)", st->model.rate_override ? "" : "Auto / ",
+                 sdr_rate_mhz(st->model.rate));
     else if (command == CMD_OCC_PLAN)
         snprintf(out, max, "Channels: %s (Cycle)", (const char *[]){"Wi-Fi", "BLE", "802.15.4"}[st->occupancy.plan]);
     else if (command >= CMD_TYPE && command < CMD_TYPE + SDR_T_TYPES)
