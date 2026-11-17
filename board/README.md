@@ -45,6 +45,10 @@ byte-identical to a tree that never had this directory:
 
     arm-none-eabi-nm main.elf | grep -c tiku_gui      # 0 without, 10+ with
 
+The overlay sets `TIKU_INPUT_NO_EVENT_ALIAS=1` for shared Interface headers.
+Controls use `tiku_input_event_t` and logical key names; `tiku_event_t` remains
+the kernel's process-event type in board translation units.
+
 ## Talk to it
 
 The board's console is the first virtual COM port of the DK's J-Link,
