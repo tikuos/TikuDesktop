@@ -78,9 +78,9 @@ help=apps/tikubasic.html
 
 - `id` is a stable installation/startup identity.
 - `module` is a leaf filename inside the bundle, not a command or path.
-- `category` is `documents`, `graphics`, `utilities`, `development`,
+- `category` is `documents`, `graphics`, `audio`, `utilities`, `development`,
   `device-tools` or `demos`. These appear directly in the Deskbar as Documents,
-  Graphics & Design, Utilities, Development, Device Tools and Demos. Empty
+  Graphics & Design, Audio, Utilities, Development, Device Tools and Demos. Empty
   categories are hidden; each submenu is sorted by displayed name, ignoring
   case. Older `applications` and `programming` values remain accepted as
   aliases for Utilities and Development. No app-name-specific routing is used.

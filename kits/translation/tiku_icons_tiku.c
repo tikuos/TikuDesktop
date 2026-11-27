@@ -24,6 +24,8 @@
 #include "tiku_icons_marker.inl"
 #include "tiku_icons_circuit.inl"
 #include "tiku_icons_viewer.inl"
+#include "tiku_icons_camera.inl"
+#include "tiku_icons_recorder.inl"
 #include "tiku_icons_pdf.inl"
 #include "tiku_icons_archive.inl"
 #include "tiku_icons_office.inl"
@@ -164,6 +166,8 @@ static const struct {
     TIKU_ICON(marker),
     TIKU_ICON(circuit),
     TIKU_ICON(image_viewer),
+    TIKU_ICON(camera),
+    TIKU_ICON(sound_recorder),
     TIKU_ICON(pdf_viewer),
     TIKU_ICON(archive_viewer),
     TIKU_ICON(archive_file),
