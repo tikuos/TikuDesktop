@@ -2,7 +2,7 @@
 
 <p>The Deskbar leaf's <b>Settings</b> row opens a submenu of eight
 preference windows, in this order: <b>Deskbar preferences…</b>,
-<b>TikuTracker preferences…</b>, <b>TikuDesktop preferences…</b>,
+<b>TikuTracker preferences…</b>, <b>Desktop</b>,
 <b>Fonts…</b>, <b>Sounds…</b>, <b>Devices Preferences…</b>,
 <b>Startup Preferences…</b> and <b>File Associations…</b>.
 The row below them shows or hides replicants
@@ -65,35 +65,20 @@ off, and a click on it is refused. Each change is written to
 all four pages at once, not only on the one showing. <b>Defaults</b> acts on
 the first three; <b>Disk mount</b> is never put back to a default.</p>
 
-<h2 id="desktop">TikuDesktop preferences</h2>
+<h2 id="desktop">Desktop preferences</h2>
 
-<p>This window sets the picture behind the Desktop, the size of the icons
-on it, and whether the desktop animates, with <b>Reduce motion</b>. The
-six-row list begins with <b>No picture</b>; the rest are the picture files
-in the Desktop folder and in the wallpapers folder beside it, read each
-time the window opens. While neither folder holds one the list says
-<b>Drop a picture in the Desktop to offer it here</b>.</p>
+<p>Select the copper arcs, sage weave or slate-blue cubes to use that pattern
+as the wallpaper. The solid swatch restores the desktop colour. Double-click or double-tap the plus tile to
+choose a PNG, JPEG or BMP file in Tracker’s Open panel.</p>
 
-<p>Under <b>How it is laid</b> are <b>At its own corner</b>,
-<b>Centred</b>, <b>Scaled to fit</b> and <b>Tiled</b>; they take a click
-only while a picture is showing. The <b>Icon size</b> minus and plus step
-through 32, 40, 48, 64, 96 and 128 px, and the ends stop rather than wrap.
-Every choice reaches the Desktop and is written at once, and
-<b>Defaults</b> and <b>Revert</b> work as they do in the Deskbar
-window.</p>
+<p>The four <b>Justification</b> icons show the picture at its offset, centred,
+stretched to fit, or tiled. Under <b>Icon size</b>, the folders select 32, 48
+or 64 pixels. Select the ruler to enter a size from 16 to 128 pixels with a
+keyboard or the on-screen keypad, then choose <b>Apply</b>.</p>
 
-<p><b>Reduce motion</b> turns off the outline that grows from an
-opened icon, in TikuDesktop and in TikuTracker, and TikuDesktop's menu
-fades and its window opening, closing and minimizing animations. Hover
-highlights and pressed-button feedback remain visible. The setting applies immediately and is saved in
-<code>~/.config/TrackerSettings</code> as <code>ReduceMotion on</code>.
-Defaults turns motion back on; Revert restores the setting from when this
-preferences window opened.</p>
-
-<p>With motion enabled, opening an icon shows a short expanding outline
-(170 milliseconds). Menus fade in over 100 milliseconds, but accept clicks
-immediately. Selecting an icon without opening it does not show the
-outline.</p>
+<p><b>Defaults</b> restores the solid background, scaled placement and
+32-pixel icons. <b>Revert</b> restores the settings from when the window
+opened.</p>
 
 <h2 id="fonts">Fonts</h2>
 
