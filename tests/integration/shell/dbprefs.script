@@ -8,7 +8,7 @@ click 980 20
 wait 2
 menu-pick Settings
 wait 3
-menu-pick Deskbar preferences
+menu-pick Deskbar
 wait 4
 note the formerly dead leaf item opens the dedicated preferences window
 expect-windows 2
@@ -21,7 +21,7 @@ click 980 20
 wait 2
 menu-pick Settings
 wait 3
-menu-pick Deskbar preferences
+menu-pick Deskbar
 wait 4
 expect-windows 2
 expect-title Deskbar preferences

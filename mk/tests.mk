@@ -165,7 +165,7 @@ test_tracker_image_SRCS := system/shared/core/tiku_trk_task.c
 test_host_render_LDLIBS := $(X11_LIBS) -lm
 test_host_render_SRCS := system/shared/shell/tiku_trk_splash.c
 test_reader_large_LDLIBS := $(X11_LIBS) -lm
-test_fonts_window_SRCS := $(test_fontprefs_SRCS)
+test_fonts_window_SRCS := $(test_deskbar_dock_SRCS)
 test_fonts_window_LDLIBS := $(X11_LIBS) -lm
 test_app_groups_SRCS := $(COMMON) $(ICONS) $(DESKBAR)
 test_app_groups_LDLIBS := $(X11_LIBS) -lm
@@ -454,7 +454,9 @@ test_host_clipboard_LDLIBS := $(X11_LIBS) -lm
 test_clipboard_offer_LDLIBS := $(X11_LIBS) -lm
 test_formrow_LDLIBS := $(X11_LIBS) -lm
 test_gui_CFLAGS := -I$(FOUNDATION_VIEW)/tests/fixtures/boardstub -Iboard/gui -Wno-unused-function
-test_deskprefs_SRCS   := system/shared/core/tiku_trk_deskprefs.c system/shared/core/tiku_trk_background.c
+test_deskprefs_SRCS := $(test_drop_controller_SRCS) \
+    system/shared/ui/windows/tiku_trk_desktop_prefs_window.c
+test_deskprefs_LDLIBS := $(test_drop_controller_LDLIBS)
 
 # The editor kit's suites link the kit, which is not one of the seven
 # every test takes.
@@ -631,7 +633,7 @@ test_print_rpc_LDLIBS := -Wl,--wrap=tiku_remote_session_tell
 endif
 
 test_catalog_window_CFLAGS := $(test_associations_CFLAGS)
-test_catalog_window_SRCS := $(test_associations_SRCS)
+test_catalog_window_SRCS := $(sort $(test_associations_SRCS) $(test_deskbar_dock_SRCS))
 test_catalog_window_LDLIBS := $(test_associations_LDLIBS)
 
 test_openwith_settings_SRCS := $(test_settings_SRCS) system/shared/core/tiku_trk_alert.c

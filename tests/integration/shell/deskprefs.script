@@ -1,8 +1,5 @@
 # shell: desktop
 # home: fixture
-# The Desktop is dressed from a window, not from an attribute set by
-# hand: the pictures offered are the ones lying on the Desktop, choosing
-# one shows it at once, and how it is laid is a choice beside it.
 wait 15
 key w ctrl
 wait 5
@@ -10,62 +7,103 @@ click 980 20
 wait 4
 menu-pick Settings
 wait 4
-menu-pick TikuDesktop preferences
+menu-pick Desktop
 wait 12
-expect-title TikuDesktop preferences
-note the picture on the Desktop is offered, and choosing it shows it
+expect-title Desktop preferences
 expect-pixel 60 300 336698
-click 400 161
+note each stock pattern repeats across the boundary of its wallpaper image
+click 421 210
 wait 12
+click 650 293
+wait 12
+expect-pixel 60 300 85644b
+expect-pixel 444 492 85644b
+click 500 210
+wait 12
+expect-pixel 60 300 536e5e
+expect-pixel 444 492 536e5e
+click 582 210
+wait 12
+expect-pixel 60 300 44667a
+expect-pixel 444 492 44667a
+click 550 293
+wait 12
+note the three folder icons select their preset
+click 451 367
+wait 10
+expect-pixel 402 345 0000e5
+click 550 367
+wait 10
+expect-pixel 503 345 0000e5
+click 350 367
+wait 10
+expect-pixel 302 345 0000e5
+note cancelling a pixel value outside the range preserves the selected size
+click 650 363
+key 1
+key 5
+key Return
+wait 8
+key Escape
+wait 8
+expect-pixel 302 345 0000e5
+note the ruler accepts a size between the presets
+click 650 363
+key 5
+key 7
+key Return
+wait 12
+expect-pixel 603 345 0000e5
+note one click keeps the gallery open and a double-click opens Tracker
+click 657 211
+wait 60
+expect-title Desktop preferences
+click 657 211
+click 657 211
+wait 10
+expect-title Open
+key Down
+key Down
+key Down
+key Down
+key Down
+key Down
+key Return
+wait 12
+expect-title Desktop preferences
 expect-pixel 60 300 10c810
-note scaled stretches the corner over an eighth of the screen
 expect-pixel 100 120 c81010
-note tiled repeats the small picture instead, so the same point is field
-click 350 371
+note the corner placement draws at the upper left, centred leaves that corner clear
+click 350 293
+wait 12
+expect-pixel 3 22 10c810
+click 449 293
+wait 12
+expect-pixel 3 22 336698
+note tiling repeats the small image, and the gutter between tiles takes no input
+click 650 293
 wait 12
 expect-pixel 100 120 10c810
-note a press outside the row changes nothing.  It used to change the
-note laying: the rows were bounded on y alone, so a click anywhere at
-note that height -- including where nothing is drawn -- laid the
-note wallpaper out again.  The rows are asked for whole now.
-click 300 349
-wait 12
+click 500 293
+wait 8
 expect-pixel 100 120 10c810
-shot /tmp/trk_deskprefs_shot.png
-wait 3
-note and the icons have a size of their own, on a stepper of two buttons
-note whose halves are asked for rather than guessed at: it was one string
-note split at a written-down pixel, and which half a press landed in
-note depended on the face the number happened to be drawn in
-click 680 421
-wait 10
-expect-icon-at photos 42 25
-note and the - beside it takes them back again
-click 580 421
-wait 10
-expect-icon-at photos 29 20
-note Reduce motion applies immediately and survives closing this window
-expect-pixel 312 456 ffffff
-click 370 456
-wait 4
-expect-pixel 312 456 000000
-expect-same-as-redraw
+note reopening preserves the custom size and picture
 key w ctrl
 wait 3
 click 980 20
-wait 3
+wait 4
 menu-pick Settings
-wait 3
-menu-pick TikuDesktop preferences
-wait 5
-expect-pixel 312 456 000000
-note Defaults restores motion and Revert restores the reduced-motion baseline
-click 350 529
 wait 4
-expect-pixel 312 456 ffffff
-click 470 529
-wait 4
-expect-pixel 312 456 000000
+menu-pick Desktop
+wait 10
+expect-title Desktop preferences
+expect-pixel 603 345 0000e5
+expect-pixel 60 300 10c810
+click 345 433
+wait 12
+expect-pixel 60 300 336698
+click 446 433
+wait 12
+expect-pixel 60 300 10c810
 expect-same-as-redraw
-shot /tmp/trk_motion_preferences.png
 quit

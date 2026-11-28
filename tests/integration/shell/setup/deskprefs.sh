@@ -1,10 +1,9 @@
 # Set up before deskprefs.script runs.  Sourced by run.sh with the harness's
 # variables in scope: $deskhome, $work, $appsdir, $top, $s.
 
-# A picture to choose, on the Desktop where a person
-# would drop one.
-mkdir -p "$deskhome/.config/tracker/Desktop"
-python3 - "$deskhome/.config/tracker/Desktop" <<'PYDP'
+# A custom picture at the end of the file panel's sorted home listing.
+mkdir -p "$deskhome"
+python3 - "$deskhome" <<'PYDP'
 import struct,sys
 # Green with a red corner, so SCALED and TILED do not look alike: a
 # solid picture is laid every way at once as far as a pixel can tell.
@@ -18,5 +17,5 @@ for y in range(h):
     rows += line + pad
 d=struct.pack("<2sIHHI",b"BM",54+len(rows),0,0,54)+ \
   struct.pack("<IiiHHIIiiII",40,w,-h,1,24,0,len(rows),2835,2835,0,0)+rows
-open(sys.argv[1]+"/meadow.bmp","wb").write(d)
+open(sys.argv[1]+"/zz-desktop-picture.bmp","wb").write(d)
 PYDP

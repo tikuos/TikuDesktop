@@ -9,7 +9,7 @@ note the 12 px menu ends at 271, below the 14 px menu's bottom of 295
 expect-under menu-bottom 283
 menu-pick Settings
 wait 3
-menu-pick Deskbar preferences
+menu-pick Deskbar
 wait 5
 note increase the text size with the plus button
 click 715 270

@@ -14,7 +14,7 @@ click 980 20
 wait 2
 menu-pick Settings
 wait 3
-menu-pick TikuTracker preferences
+menu-pick Tracker
 wait 5
 note the swatch walks the colour wheel: after navy comes black
 click 432 268

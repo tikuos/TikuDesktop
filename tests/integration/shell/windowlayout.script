@@ -1,0 +1,102 @@
+# shell: desktop
+# prefs: factory
+# Open the Settings panels at the Korvo size with the largest baked UI font.
+# The focused window must fit the work area and its close box must be hit.
+wait 12
+key w ctrl
+wait 6
+click 930 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Fonts
+wait 9
+expect-title Fonts
+key Tab
+key Tab
+key Return
+wait 8
+key Return
+wait 8
+expect-font Sans 16
+key w ctrl
+wait 5
+resize 800 480
+wait 10
+move 730 40
+wait 5
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Tracker
+wait 9
+expect-title TikuTracker preferences
+expect-window-fits
+drag-window TikuTracker 220 2
+wait 6
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Desktop
+wait 9
+expect-title Desktop preferences
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Fonts
+wait 9
+expect-title Fonts
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Sounds
+wait 9
+expect-title Sounds
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Startup
+wait 9
+expect-title Startup Preferences
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick File Associations
+wait 9
+expect-title File Associations
+expect-window-fits
+key w ctrl
+wait 6
+click 730 40
+wait 3
+menu-pick Settings
+wait 3
+menu-pick Deskbar
+wait 9
+expect-title Deskbar preferences
+expect-window-fits
+click 46 33
+wait 6
+expect-no-title Deskbar preferences
+quit
