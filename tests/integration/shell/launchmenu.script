@@ -1,0 +1,12 @@
+# shell: desktop
+# apps: fixture
+wait 8
+click-row 1
+wait 4
+click 84 8
+wait 4
+expect-menu Open
+menu-pick Open
+wait 12
+expect-file-has /tmp/trk_launched /tmp/trk_script/a.txt
+quit
