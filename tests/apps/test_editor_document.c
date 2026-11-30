@@ -1779,6 +1779,43 @@ static void preset_colours(edit_state_t *st)
 }
 
 /** @brief A launch argument loads its contents, never a remembered document. */
+/** A focused document blinks without changing its text or selection. */
+static void blink_document(edit_state_t *st)
+{
+    assert(set_text(st, ""));
+    place(st, 0, 0);
+    st->note[0] = st->last_note[0] = 0;
+    tiku_event_t focus = {.type = TIKU_EVENT_ACTIVATED};
+    tiku_editor_event_in(st, st->id, &focus);
+    key(st, TIKU_KEY_HOME, 0);
+    tiku_editor_tick(st, 100);
+    size_t bytes = (size_t)st->w * st->h * sizeof *st->surface->px;
+    uint32_t *visible = malloc(bytes);
+    assert(visible);
+    memcpy(visible, st->surface->px, bytes);
+    tiku_editor_tick(st, 500099);
+    assert(!memcmp(visible, st->surface->px, bytes));
+    tiku_editor_tick(st, 500100);
+    size_t changed = 0;
+    for (size_t i = 0; i < bytes / sizeof *visible; ++i)
+        changed += visible[i] != st->surface->px[i];
+    assert(changed > 0 && changed <= 512);
+    key(st, TIKU_KEY_HOME, 0);
+    assert(!memcmp(visible, st->surface->px, bytes));
+    focus.type = TIKU_EVENT_DEACTIVATED;
+    tiku_editor_event_in(st, st->id, &focus);
+    assert(memcmp(visible, st->surface->px, bytes));
+    counted_window = st->id;
+    int before = frames_counted;
+    tiku_editor_tick(st, 1500100);
+    tiku_editor_tick(st, 2000100);
+    assert(before == frames_counted);
+    counted_window = 0;
+    focus.type = TIKU_EVENT_ACTIVATED;
+    tiku_editor_event_in(st, st->id, &focus);
+    assert(!memcmp(visible, st->surface->px, bytes));
+    free(visible);
+}
 int main(void)
 {
     assert(!setenv("TIKU_EDITOR_PREFERENCES","",1));
@@ -1838,6 +1875,7 @@ int main(void)
     search_limits(st);
     text_cleanup(st);
     tick_paints_once(st);
+    blink_document(st);
     zoomed_scroll_step(st);
     case_needs_main_selection(st);
     revert_keeps_language(st, dir);

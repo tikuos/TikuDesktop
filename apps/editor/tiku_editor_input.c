@@ -241,19 +241,22 @@ static int search_event(edit_state_t *st, const tiku_event_t *e)
  *  the context menu, the Find window's fields and Command keys, the
  *  pointer, then keys for the document.  @return 1 when the window is to
  *  close. */
-int tiku_editor_event(void *state, const tiku_event_t *e)
+static int document_event(edit_state_t *st, const tiku_event_t *e)
 {
-    edit_state_t *st = state;
     if (e->type == TIKU_EVENT_RESIZE) {
         st->context_open = 0;
         int w = e->width < 480 ? 480 : e->width;
         int h = e->height < 260 ? 260 : e->height;
         if (w > 8192 || h > 8192) return 0;
+#if !defined(TIKU_APP_SO) || TIKU_EDITOR_SURFACE_RESIZE
+        if (tiku_surface_resize(st->surface, w, h, TIKU_C_PANEL)) return 0;
+#else
         tiku_surface_t *surface = tiku_surface_new(w, h, TIKU_C_PANEL);
-        if (surface) {
-            tiku_surface_free(st->surface); st->surface = surface;
-            st->w = w; st->h = h; tiku_editor_reveal(st); tiku_editor_paint(st);
-        }
+        if (!surface) return 0;
+        tiku_surface_free(st->surface);
+        st->surface = surface;
+#endif
+        st->w = w; st->h = h; tiku_editor_reveal(st); tiku_editor_paint(st);
         return 0;
     }
     if (st->ask.open) return answer_question(st, e);
@@ -401,6 +404,19 @@ int tiku_editor_event(void *state, const tiku_event_t *e)
     tiku_editor_reveal(st); tiku_editor_publish(st); tiku_editor_paint(st); return 0;
 }
 
+int tiku_editor_event(void *state, const tiku_event_t *e)
+{
+    edit_state_t *st = state;
+    if (e->type == TIKU_EVENT_ACTIVATED || e->type == TIKU_EVENT_DEACTIVATED)
+        st->document_inactive = e->type == TIKU_EVENT_DEACTIVATED;
+    if (e->type == TIKU_EVENT_ACTIVATED || e->type == TIKU_EVENT_KEY_DOWN ||
+        e->type == TIKU_EVENT_TEXT_INPUT || e->type == TIKU_EVENT_POINTER_DOWN)
+        tiku_caret_blink_reset(&st->blink);
+    int done = document_event(st, e);
+    if (!done) tiku_editor_refresh_caret(st);
+    return done;
+}
+
 /** Route an event by window: Preferences, the Find window or the document
  *  window.  @return 1 when the document window is to close. */
 int tiku_editor_event_in(void *state, uint32_t window, const tiku_event_t *e)
@@ -413,6 +429,15 @@ int tiku_editor_event_in(void *state, uint32_t window, const tiku_event_t *e)
     if (e->type == TIKU_EVENT_RESIZE || e->type == TIKU_EVENT_EXPOSE) {
         if (window == st->search_id) { tiku_editor_search_paint(st); return 0; }
         return tiku_editor_event(st, e);
+    }
+    if (window == st->search_id && st->search_id &&
+        (e->type == TIKU_EVENT_ACTIVATED || e->type == TIKU_EVENT_DEACTIVATED)) {
+        if (e->type == TIKU_EVENT_ACTIVATED) {
+            st->search_active = 1;
+            tiku_editor_publish(st);
+            tiku_editor_refresh_caret(st);
+        }
+        return document_event(st, e);
     }
     st->search_active = window == st->search_id && st->search_id != 0;
     if (st->search_active) {

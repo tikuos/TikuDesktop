@@ -220,11 +220,7 @@ tiku_editor_stop(void *state)
 
     if (st != NULL) {
         tiku_editor_preferences_close(st);
-        if (st->running && st->child > 0) {
-            kill(st->child, SIGKILL);
-            while (waitpid(st->child, NULL, 0) < 0 && errno == EINTR) {}
-        }
-        if (st->child_fd >= 0) close(st->child_fd);
+        tiku_editor_runner_close(st);
         if (st->scratch[0]) unlink(st->scratch);
         if (tiku_editor_modified(st)) {
             char recovery[] = "/tmp/TikuEdit-recovery-XXXXXX";

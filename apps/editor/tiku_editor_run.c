@@ -5,6 +5,78 @@
 
 static void out_line(edit_state_t *st, const char *line);
 
+#ifndef TIKU_EDITOR_NATIVE_RUNNER
+int tiku_editor_runner_start(edit_state_t *st, const char *file)
+{
+    char box[560];
+    const char *tool;
+    int fds[2];
+    const char *slash;
+
+    snprintf(box, sizeof box, "%s", file);
+    slash = strrchr(box, '/');
+    if (slash != NULL && slash != box) {
+        box[slash - box] = '\0';
+    } else {
+        snprintf(box, sizeof box, "/tmp");
+    }
+    tool = getenv("TIKU_BASIC");
+    if (tool == NULL || tool[0] == '\0') {
+        tool = "tiku-basic";
+    }
+    if (pipe(fds) != 0) {
+        snprintf(st->note, sizeof st->note, "cannot make the pipe");
+        return 0;
+    }
+    st->child = fork();
+    if (st->child < 0) {
+        (void)close(fds[0]);
+        (void)close(fds[1]);
+        snprintf(st->note, sizeof st->note, "cannot start the run");
+        return 0;
+    }
+    if (st->child == 0) {
+        (void)dup2(fds[1], 1);
+        (void)dup2(fds[1], 2);
+        (void)close(fds[0]);
+        (void)close(fds[1]);
+        (void)execlp(tool, tool, file, box, (char *)NULL);
+        /* Reached only when the interpreter cannot be run. */
+        fprintf(stderr, "cannot run %s\n", tool);
+        _exit(127);
+    }
+    (void)close(fds[1]);
+    (void)fcntl(fds[0], F_SETFL, O_NONBLOCK);
+    st->child_fd = fds[0];
+    return 1;
+}
+
+ssize_t tiku_editor_runner_read(edit_state_t *st, char *out, size_t cap)
+{
+    return read(st->child_fd, out, cap);
+}
+
+int tiku_editor_runner_result(edit_state_t *st)
+{
+    int status = 0;
+    pid_t ended = waitpid(st->child, &status, WNOHANG);
+    if (!ended || (ended < 0 && errno == EINTR)) return 0;
+    (void)close(st->child_fd);
+    st->child_fd = -1;
+    return ended > 0 && WIFEXITED(status) && WEXITSTATUS(status) == 0 ? 1 : -1;
+}
+
+void tiku_editor_runner_close(edit_state_t *st)
+{
+    if (st->running && st->child > 0) {
+        kill(st->child, SIGKILL);
+        while (waitpid(st->child, NULL, 0) < 0 && errno == EINTR) {}
+    }
+    if (st->child_fd >= 0) close(st->child_fd);
+}
+
+#endif
+
 /** @brief Append one finished line of the child's output to the pane. */
 static void
 out_line(edit_state_t *st, const char *line)
@@ -32,11 +104,6 @@ void
 tiku_editor_run_program(edit_state_t *st)
 {
     char file[560];
-    char box[560];
-    const char *tool;
-    int fds[2];
-    const char *slash;
-
     if (st->running) {
         snprintf(st->note, sizeof st->note, "already running");
         return;
@@ -63,41 +130,7 @@ tiku_editor_run_program(edit_state_t *st)
             return;
         }
     }
-    snprintf(box, sizeof box, "%s", file);
-    slash = strrchr(box, '/');
-    if (slash != NULL && slash != box) {
-        box[slash - box] = '\0';
-    } else {
-        snprintf(box, sizeof box, "/tmp");
-    }
-    tool = getenv("TIKU_BASIC");
-    if (tool == NULL || tool[0] == '\0') {
-        tool = "tiku-basic";
-    }
-    if (pipe(fds) != 0) {
-        snprintf(st->note, sizeof st->note, "cannot make the pipe");
-        return;
-    }
-    st->child = fork();
-    if (st->child < 0) {
-        (void)close(fds[0]);
-        (void)close(fds[1]);
-        snprintf(st->note, sizeof st->note, "cannot start the run");
-        return;
-    }
-    if (st->child == 0) {
-        (void)dup2(fds[1], 1);
-        (void)dup2(fds[1], 2);
-        (void)close(fds[0]);
-        (void)close(fds[1]);
-        (void)execlp(tool, tool, file, box, (char *)NULL);
-        /* Reached only when the interpreter cannot be run. */
-        fprintf(stderr, "cannot run %s\n", tool);
-        _exit(127);
-    }
-    (void)close(fds[1]);
-    (void)fcntl(fds[0], F_SETFL, O_NONBLOCK);
-    st->child_fd = fds[0];
+    if (!tiku_editor_runner_start(st, file)) return;
     st->running = 1;
     st->out_count = 0;
     st->out_partial[0] = '\0';
@@ -129,8 +162,12 @@ tiku_editor_tick(void *state, int64_t now_us)
         changes |= tiku_codeview_changes(st->panes[i]);
     if (st && ((changes | st->menus_due) & menu_changes))
         tiku_editor_publish(st);
+    if (st && tiku_editor_caret_active(st))
+        tiku_caret_blink_tick(&st->blink, now_us);
     if (counted || changes)
         tiku_editor_paint(st);
+    else if (st)
+        tiku_editor_refresh_caret(st);
     if (st && strcmp(st->note, st->last_note)) {
         snprintf(st->last_note, sizeof st->last_note, "%s", st->note);
         st->note_until = now_us + 8000000;
@@ -143,7 +180,7 @@ tiku_editor_tick(void *state, int64_t now_us)
         return;
     }
     for (;;) {
-        n = read(st->child_fd, buf, sizeof buf - 1u);
+        n = tiku_editor_runner_read(st, buf, sizeof buf - 1u);
         if (n <= 0) {
             break;
         }
@@ -164,20 +201,15 @@ tiku_editor_tick(void *state, int64_t now_us)
     if (n == 0) {
         /* The pipe closed: keep the last partial line; once the child is
          * reaped, the note says how the run ended. */
-        int status = 0;
 
         if (st->out_partial[0] != '\0') {
             out_line(st, st->out_partial);
             st->out_partial[0] = '\0';
         }
-        pid_t ended = waitpid(st->child, &status, WNOHANG);
-        if (!ended) return;  /* the child may still be running */
+        int result = tiku_editor_runner_result(st);
+        if (!result) return;
         st->running = 0;
-        (void)close(st->child_fd);
-        st->child_fd = -1;
-        snprintf(st->note, sizeof st->note, "%s",
-                 (WIFEXITED(status) && WEXITSTATUS(status) == 0)
-                     ? "finished" : "stopped");
+        snprintf(st->note, sizeof st->note, "%s", result > 0 ? "finished" : "stopped");
         heard = 1;
     }
     if (heard) {

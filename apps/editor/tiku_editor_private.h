@@ -143,6 +143,7 @@ typedef struct {
     /** the file had a BOM; it failed to load; disk holds its state; line
      *  numbers are shown; an Open that Discard allowed */
     int bom, load_failed, disk_known, numbers, allow_open;
+    uint32_t disk_crc;              /**< content revision on a store without timestamps */
     struct stat disk;               /**< the file as last read or saved */
     tiku_field_t field[3];          /**< Find, Replace and Go to Line */
     tiku_field_input_t field_input[3];  /**< their input state */
@@ -156,6 +157,9 @@ typedef struct {
     /** the Find window has the keys; the toolbar tool hovered and the one
      *  pressed, -1 for none; View: Show Invisibles, Wrap Lines */
     int search_active, hover_tool, pressed_tool, show_invisibles, wrap;
+    tiku_caret_blink_t blink;       /**< phase of the active pane's caret */
+    int document_inactive;          /**< another window has the keys */
+    int caret_painted;              /**< caret visibility in the last frame */
     int caret_line, block_caret;    /**< View: Highlight Caret Line, Block
                                          Caret */
     int cursor;                     /**< the pointer shape last asked for */
@@ -211,6 +215,10 @@ void tiku_editor_stop(void *state);
 int tiku_editor_split(edit_state_t *st);
 
 /* Run. */
+int tiku_editor_runner_start(edit_state_t *st, const char *file);
+ssize_t tiku_editor_runner_read(edit_state_t *st, char *out, size_t cap);
+int tiku_editor_runner_result(edit_state_t *st);
+void tiku_editor_runner_close(edit_state_t *st);
 void tiku_editor_run_program(edit_state_t *st);
 void tiku_editor_tick(void *state, int64_t now_us);
 
@@ -240,6 +248,9 @@ tiku_rect_t tiku_editor_search_button(int i);
 void tiku_editor_search_close(edit_state_t *st);
 void tiku_editor_search_open_window(edit_state_t *st, int mode);
 void tiku_editor_search_paint(edit_state_t *st);
+/** Whether the document pane owns the insertion caret. */
+int tiku_editor_caret_active(const edit_state_t *st);
+void tiku_editor_refresh_caret(edit_state_t *st);
 void tiku_editor_paint(edit_state_t *st);
 
 void tiku_editor_search_refresh(edit_state_t *st);

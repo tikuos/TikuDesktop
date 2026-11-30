@@ -12,6 +12,41 @@
 
 static int out_pane_h(const edit_state_t *st);
 static void toolbar_paint(edit_state_t *st);
+
+int tiku_editor_caret_active(const edit_state_t *st)
+{
+    return !st->document_inactive && !st->search_active && !st->ask.open && !st->context_open;
+}
+
+/** Repaint the active caret row on a raster surface. A display-list client
+ *  receives a complete list, and multiple carets can occupy several rows. */
+void tiku_editor_refresh_caret(edit_state_t *st)
+{
+    int visible = tiku_editor_caret_active(st) && !st->blink.hidden;
+    if (visible == st->caret_painted) return;
+    if (st->services->present || st->ask.open || st->context_open) {
+        tiku_editor_paint(st);
+        return;
+    }
+    st->caret_painted = visible;
+    tiku_codeview_set_caret_visible(st->view, visible);
+    tiku_rect_t clip = tiku_codeview_bounds(st->view);
+    if (tiku_codeview_selections(st->view, NULL, 0, NULL) == 1) {
+        tiku_edit_pos_t anchor, caret;
+        int64_t y;
+        if (tiku_codeview_selection(st->view, &anchor, &caret) == TIKU_EDIT_OK &&
+            tiku_codeview_point(st->view, caret, NULL, &y) == TIKU_EDIT_OK) {
+            int height = tiku_codeview_row_height(st->view);
+            if (y <= (int64_t)clip.y - height || y >= clip.y + clip.h) return;
+            clip.y = (int)y;
+            clip.h = height;
+        }
+    }
+    tiku_clip_set(st->surface, clip);
+    tiku_codeview_paint(st->view, st->surface);
+    tiku_clip_reset(st->surface);
+    st->services->frame(st->services->ctx, st->id, st->surface->px, st->w, st->h);
+}
 static void draw_scroll(edit_state_t *st, tiku_scroll_t *bar, tiku_rect_t r, int horiz);
 
 /** The run pane's height: 0 while there is no run and no output, else
@@ -327,6 +362,8 @@ void tiku_editor_paint(edit_state_t *st)
     if (st->dl) tiku_dl_clear(st->dl);
     st->surface->record = st->dl;
     tiku_fill(st->surface, (tiku_rect_t){0, 0, st->w, st->h}, TIKU_C_PANEL);
+    st->caret_painted = tiku_editor_caret_active(st) && !st->blink.hidden;
+    tiku_codeview_set_caret_visible(st->view, st->caret_painted);
     paint_panes(st);
     for (int i = 0; i < 2 && st->panes[i]; i++) {
         st->menus_due |= tiku_codeview_changes(st->panes[i]) &

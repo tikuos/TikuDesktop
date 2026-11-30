@@ -136,7 +136,7 @@ void tiku_editor_file_panel(edit_state_t *st, int saving)
     st->pick_save = saving;
     if (st->services->pick(st->services->ctx, st->id,
         saving ? TIKU_APP_PICK_SAVE : TIKU_APP_PICK_OPEN,
-        *dir ? dir : NULL, saving ? (*name ? name : "Untitled.txt") : NULL) < 0) {
+        *dir ? dir : getenv("XDG_DOCUMENTS_DIR"), saving ? (*name ? name : "Untitled.txt") : NULL) < 0) {
         st->pending = 0;
         snprintf(st->note, sizeof st->note, "Could not open the file panel.");
     }
