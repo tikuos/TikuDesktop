@@ -256,7 +256,10 @@ void tiku_editor_search_open_window(edit_state_t *st, int mode)
     if (!st->search_id) st->search_id = st->services->open(st->services->ctx,
         mode == 2 ? "Go to Line" : "Find and Replace", SEARCH_W, SEARCH_H);
     if (!st->search_id) { st->finding = 0; st->search_active = 0; }
-    else if (st->services->raise_window) st->services->raise_window(st->services->ctx, st->search_id);
+    else {
+        (void)tiku_app_text_focus(st->services, st->search_id, 1);
+        if (st->services->raise_window) st->services->raise_window(st->services->ctx, st->search_id);
+    }
 }
 /** Paint the Find window, its count line under the buttons, or the Go
  *  to Line window. */
@@ -354,6 +357,10 @@ static void paint_panes(edit_state_t *st)
  *  due for publishing. */
 void tiku_editor_paint(edit_state_t *st)
 {
+    int editing = !st->ask.open && !st->context_open;
+    if (editing != st->text_entry && st->id &&
+        tiku_app_text_focus(st->services, st->id, editing))
+        st->text_entry = editing;
     tiku_editor_search_refresh(st);
     const tiku_font_t *f = tiku_font_mono(0), *small = tiku_font_at(11);
     int step = f->height + 2;

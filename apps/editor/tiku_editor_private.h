@@ -159,6 +159,7 @@ typedef struct {
     int search_active, hover_tool, pressed_tool, show_invisibles, wrap;
     tiku_caret_blink_t blink;       /**< phase of the active pane's caret */
     int document_inactive;          /**< another window has the keys */
+    int text_entry;                 /**< last editable state sent to the shell */
     int caret_painted;              /**< caret visibility in the last frame */
     int caret_line, block_caret;    /**< View: Highlight Caret Line, Block
                                          Caret */

@@ -12,6 +12,7 @@ static uint32_t next_window;
 static char *clipboard;         /* the desk's, as the services hold it */
 static unsigned clipboard_stamp;
 static int picker_count, picker_mode, sizeable_count;
+static int32_t text_window, text_active;
 static int shape_asked = -1, shapes_sent;  /* the last TIKU_MSG_CURSOR */
 
 /** Native clipboard and file-panel seams for workflow tests. */
@@ -232,6 +233,7 @@ static void large_documents(edit_state_t *st, const char *dir)
     place(st, 0, 0);
     tiku_editor_pick(st, st->id, CMD_FIND);
     assert(st->search_id && st->search_id != st->id);
+    assert(text_window == (int32_t)st->search_id && text_active);
     /* Background exposure keeps field focus; pointer movement stays in Find. */
     tiku_event_t e = {.type = TIKU_EVENT_EXPOSE};
     tiku_editor_event_in(st, st->id, &e); assert(st->search_active);
@@ -770,6 +772,10 @@ static int send_message(void *ctx, const struct tiku_msg *m)
 {
     int32_t shape = -1;
     (void)ctx;
+    if (tiku_msg_what(m) == TIKU_MSG_TEXT_FOCUS) {
+        assert(tiku_msg_find_int32(m, "window", 0, &text_window));
+        assert(tiku_msg_find_int32(m, "active", 0, &text_active));
+    }
     if (tiku_msg_what(m) == TIKU_MSG_CURSOR &&
         tiku_msg_find_int32(m, "shape", 0, &shape)) {
         shape_asked = shape;
@@ -1832,6 +1838,7 @@ int main(void)
     void *state = NULL;
     assert(!tiku_editor_start(&state, &services));
     edit_state_t *st = state;
+    assert(text_window == (int32_t)st->id && text_active);
     assert(!strcmp(st->path, path));
     assert(!strcmp(title_seen, "notes literal;name.TXT"));
     assert(!strcmp(line(st, 0), "Sensor notes"));
